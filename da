@@ -13056,6 +13056,38 @@ function Library:CreateWindow(WindowInfo)
             end
         end
 
+        local TabIconRotationTween = nil
+
+        local function StartTabIconRotation()
+            if not TabIcon or not TabIcon.Parent then
+                return
+            end
+
+            if TabIconRotationTween then
+                TabIconRotationTween:Cancel()
+                TabIconRotationTween = nil
+            end
+
+            TabIcon.Rotation = 0
+            TabIconRotationTween = TweenService:Create(
+                TabIcon,
+                TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, false),
+                { Rotation = 360 }
+            )
+            TabIconRotationTween:Play()
+        end
+
+        local function StopTabIconRotation()
+            if TabIconRotationTween then
+                TabIconRotationTween:Cancel()
+                TabIconRotationTween = nil
+            end
+
+            if TabIcon and TabIcon.Parent then
+                TabIcon.Rotation = 0
+            end
+        end
+
         function Tab:Show()
             if Library.ActiveTab == Tab then
                 return
@@ -13080,6 +13112,7 @@ function Library:CreateWindow(WindowInfo)
                 TweenService:Create(TabIcon, Library.TweenInfo, {
                     ImageTransparency = 0,
                 }):Play()
+                StartTabIconRotation()
             end
 
             if Description then
@@ -13115,6 +13148,7 @@ function Library:CreateWindow(WindowInfo)
                 TweenService:Create(TabIcon, Library.TweenInfo, {
                     ImageTransparency = 0.5,
                 }):Play()
+                StopTabIconRotation()
             end
 
             Library:PlayTabAnimation(Tab, false)
@@ -35654,7 +35688,7 @@ Escape Timer: %*]]
 			Center = true,
 			AutoShow = true,
 			EnableSidebarResize = true,
-			Icon = 97332612831984,
+			Icon = "rbxthumb://type=Asset&id=97332612831984&w=420&h=420",
 			IconSize = UDim2.fromOffset(32, 32),
 			CornerRadius = 6,
 			Compact = true,
@@ -35737,7 +35771,7 @@ Escape Timer: %*]]
 			label.Position = UDim2.fromOffset(viewportSize.X * 0.5, viewportSize.Y * 0.8)
 		end
 
-		Watermark = uiLib:AddDraggableLabel("Resonance", 97332612831984)
+		Watermark = uiLib:AddDraggableLabel("Resonance", "rbxthumb://type=Asset&id=97332612831984&w=420&h=420")
 		Watermark:SetVisible(true)
 
 		task.spawn(function()
