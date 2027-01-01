@@ -1,182 +1,4 @@
---// LAREXO HUB V1.0 | MINIMAL LOADER
--- Lightweight 10-second splash screen. The main script starts after this screen.
-local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
 
-local function getParent()
-    if gethui then
-        local ok, ui = pcall(gethui)
-        if ok and ui then return ui end
-    end
-    local ok, cg = pcall(function() return game:GetService("CoreGui") end)
-    if ok and cg then return cg end
-    return Players.LocalPlayer:WaitForChild("PlayerGui")
-end
-
-local function new(class, props, parent)
-    local object = Instance.new(class)
-    for key, value in pairs(props or {}) do
-        object[key] = value
-    end
-    object.Parent = parent
-    return object
-end
-
-local gui = new("ScreenGui", {
-    Name = "LarexoLoader",
-    IgnoreGuiInset = true,
-    ResetOnSpawn = false,
-    DisplayOrder = 999999,
-}, getParent())
-
-local background = new("Frame", {
-    Size = UDim2.fromScale(1, 1),
-    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-    BorderSizePixel = 0,
-}, gui)
-
-local card = new("Frame", {
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Position = UDim2.fromScale(0.5, 0.5),
-    Size = UDim2.fromScale(0.42, 0.56),
-    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-    BorderSizePixel = 0,
-}, background)
-new("UICorner", {CornerRadius = UDim.new(0, 14)}, card)
-new("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5, Transparency = 0.12}, card)
-new("UISizeConstraint", {
-    MinSize = Vector2.new(250, 270),
-    MaxSize = Vector2.new(430, 390),
-}, card)
-
--- Image area: use Roblox thumbnail delivery and show a clear fallback if the
--- asset is private, moderated, deleted, or otherwise unavailable to the client.
-local avatarFrame = new("Frame", {
-    AnchorPoint = Vector2.new(0.5, 0),
-    Position = UDim2.fromScale(0.5, 0.08),
-    Size = UDim2.fromScale(0.38, 0.43),
-    BackgroundColor3 = Color3.fromRGB(18, 18, 18),
-    BorderSizePixel = 0,
-}, card)
-new("UICorner", {CornerRadius = UDim.new(1, 0)}, avatarFrame)
-new("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.2, Transparency = 0.15}, avatarFrame)
-
-local avatar = new("ImageLabel", {
-    Size = UDim2.fromScale(1, 1),
-    BackgroundTransparency = 1,
-    Image = "rbxthumb://type=Asset&id=97332612831984&w=420&h=420",
-    ScaleType = Enum.ScaleType.Fit,
-}, avatarFrame)
-new("UICorner", {CornerRadius = UDim.new(1, 0)}, avatar)
-
-local avatarFallback = new("TextLabel", {
-    Size = UDim2.fromScale(1, 1),
-    BackgroundTransparency = 1,
-    Text = "LAREXO",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    Font = Enum.Font.GothamBold,
-    TextScaled = true,
-    Visible = false,
-}, avatarFrame)
-
--- Wait briefly for Roblox to resolve the thumbnail; don't leave an empty hole.
-task.spawn(function()
-    local ContentProvider = game:GetService("ContentProvider")
-    pcall(function() ContentProvider:PreloadAsync({avatar}) end)
-    task.wait(1)
-    if not avatar.IsLoaded then
-        avatar.Visible = false
-        avatarFallback.Visible = true
-    end
-end)
-
-local title = new("TextLabel", {
-    AnchorPoint = Vector2.new(0.5, 0),
-    Position = UDim2.fromScale(0.08, 0.57),
-    Size = UDim2.fromScale(0.84, 0.13),
-    BackgroundTransparency = 1,
-    Text = "Copy Pasta Resonance by Larexo",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    Font = Enum.Font.GothamBold,
-    TextScaled = true,
-    TextWrapped = true,
-}, card)
-new("UITextSizeConstraint", {MinTextSize = 12, MaxTextSize = 23}, title)
-
-local status = new("TextLabel", {
-    AnchorPoint = Vector2.new(0.5, 0),
-    Position = UDim2.fromScale(0.1, 0.75),
-    Size = UDim2.fromScale(0.8, 0.07),
-    BackgroundTransparency = 1,
-    Text = "Подготовка...",
-    TextColor3 = Color3.fromRGB(220, 220, 220),
-    Font = Enum.Font.GothamMedium,
-    TextScaled = true,
-}, card)
-
-local barBack = new("Frame", {
-    AnchorPoint = Vector2.new(0.5, 0),
-    Position = UDim2.fromScale(0.1, 0.86),
-    Size = UDim2.fromScale(0.8, 0.025),
-    BackgroundColor3 = Color3.fromRGB(35, 35, 35),
-    BorderSizePixel = 0,
-}, card)
-new("UICorner", {CornerRadius = UDim.new(1, 0)}, barBack)
-
-local bar = new("Frame", {
-    Size = UDim2.fromScale(0, 1),
-    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-    BorderSizePixel = 0,
-}, barBack)
-new("UICorner", {CornerRadius = UDim.new(1, 0)}, bar)
-
-local started = os.clock()
-local duration = 10
-local messages = {
-    "Подготовка интерфейса...",
-    "Загрузка компонентов...",
-    "Настройка элементов...",
-    "Почти готово...",
-}
-local messageIndex = 1
-
-while true do
-    local elapsed = os.clock() - started
-    local progress = math.clamp(elapsed / duration, 0, 1)
-    bar.Size = UDim2.fromScale(progress, 1)
-
-    local nextIndex = math.min(#messages, math.floor(progress * #messages) + 1)
-    if nextIndex ~= messageIndex then
-        messageIndex = nextIndex
-        status.Text = messages[messageIndex]
-    end
-
-    if progress >= 1 then
-        break
-    end
-    RunService.Heartbeat:Wait()
-end
-
-status.Text = "Готово!"
-bar.Size = UDim2.fromScale(1, 1)
-task.wait(0.15)
-
-local fadeInfo = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-TweenService:Create(background, fadeInfo, {BackgroundTransparency = 1}):Play()
-TweenService:Create(card, fadeInfo, {BackgroundTransparency = 1}):Play()
-TweenService:Create(avatar, fadeInfo, {ImageTransparency = 1}):Play()
-TweenService:Create(avatarFrame, fadeInfo, {BackgroundTransparency = 1}):Play()
-TweenService:Create(avatarFallback, fadeInfo, {TextTransparency = 1}):Play()
-TweenService:Create(title, fadeInfo, {TextTransparency = 1}):Play()
-TweenService:Create(status, fadeInfo, {TextTransparency = 1}):Play()
-TweenService:Create(barBack, fadeInfo, {BackgroundTransparency = 1}):Play()
-TweenService:Create(bar, fadeInfo, {BackgroundTransparency = 1}):Play()
-task.wait(0.4)
-gui:Destroy()
-
---================ ТВОЙ ОСНОВНОЙ СКРИПТ ЗДЕСЬ ================--
--- loadstring(game:HttpGet("..."))()
 
 
 local bundle = {}
@@ -1728,7 +1550,15 @@ local function FillInstance(Table: { [string]: any }, Instance: GuiObject)
     end
 end
 
+local _LarexoBuildCounter = 0
 local function New(ClassName: string, Properties: { [string]: any }): any
+    _LarexoBuildCounter += 1
+    -- Yield briefly every 45 UI objects while the interface is being assembled.
+    -- This lets Roblox render between batches and reduces one-frame spikes.
+    if _LarexoBuildCounter % 45 == 0 then
+        task.wait()
+    end
+
     local Instance = Instance.new(ClassName)
 
     if Templates[ClassName] then
@@ -10643,7 +10473,7 @@ function Library:Notify(...)
         Data.Closable = Info.Closable == true
 
         Data.Icon = Info.Icon
-        Data.BigIcon = Info.BigIcon
+        Data.BigIcon = Info.BigIcon or "rbxthumb://type=Asset&id=97332612831984&w=420&h=420"
         Data.IconColor = Info.IconColor
 
         Data.Volume = tonumber(Info.Volume) or 3
@@ -10652,6 +10482,7 @@ function Library:Notify(...)
         Data.Time = select(2, ...) or 5
         Data.SoundId = select(3, ...)
         Data.Volume = select(4, ...) or 3
+        Data.BigIcon = "rbxthumb://type=Asset&id=97332612831984&w=420&h=420"
     end
     Data.Destroyed = false
 
@@ -17618,7 +17449,7 @@ do
 										Title = arg or "Resonance",
 										Text = arg2 or "Notification",
 										Duration = arg3 or 5,
-										Icon = "rbxassetid://97332612831984",
+										Icon = "rbxthumb://type=Asset&id=97332612831984&w=420&h=420",
 									})
 								end
 
@@ -35771,7 +35602,7 @@ Escape Timer: %*]]
 			label.Position = UDim2.fromOffset(viewportSize.X * 0.5, viewportSize.Y * 0.8)
 		end
 
-		Watermark = uiLib:AddDraggableLabel("Resonance", "rbxthumb://type=Asset&id=97332612831984&w=420&h=420")
+		Watermark = uiLib:AddDraggableLabel("Larexo", "rbxthumb://type=Asset&id=97332612831984&w=420&h=420")
 		Watermark:SetVisible(true)
 
 		task.spawn(function()
@@ -35834,84 +35665,6 @@ Escape Timer: %*]]
 			Lists = window:AddTab("<b>Lists</b>", "scroll-text", "Miscellaneous useful dropdowns"),
 			Settings = window:AddTab("<b>Settings</b>", "settings", "GUI Settings"),
 		}
-
-	do
-		local Greetings = tabPages.Home:AddLeftGroupbox("Welcome Back", "chess-queen")
-		Greetings:AddDivider()
-
-		local thumbnail = string.format("rbxthumb://type=AvatarBust&id=%d&w=180&h=180", localPlayer.UserId)
-		local avatar = Greetings:AddImage("MyIcon", {
-			Image = thumbnail,
-			Height = 76,
-			Color = Color3.new(1, 1, 1),
-			Transparency = 0,
-			BackgroundTransparency = 1,
-			ScaleType = Enum.ScaleType.Fit,
-		})
-
-		task.spawn(function()
-			local holder = avatar and avatar.Holder
-			local image = holder and holder:FindFirstChildWhichIsA("ImageLabel", true)
-			if not image then return end
-			for attempt = 1, 6 do
-				if unloaded or avatar.Destroyed or not image.Parent then return end
-				local ok, content, ready = pcall(function()
-					return Players:GetUserThumbnailAsync(localPlayer.UserId, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size180x180)
-				end)
-				if unloaded or avatar.Destroyed or not image.Parent then return end
-				if ok and ready and type(content) == "string" and content ~= "" then
-					image.Image = content
-					image.ImageColor3 = Color3.new(1, 1, 1)
-					image.ImageTransparency = 0
-					image.ImageRectOffset = Vector2.zero
-					image.ImageRectSize = Vector2.zero
-					avatar.Image = content
-				end
-				task.wait(math.min(attempt * 0.5, 2))
-				if unloaded or avatar.Destroyed or not image.Parent then return end
-				if image.IsLoaded then return end
-			end
-			if not unloaded and image.Parent then
-				image.Image = thumbnail
-				avatar.Image = thumbnail
-			end
-		end)
-
-		Greetings:AddDivider()
-
-		local hour = tonumber(os.date("%H")) or 12
-		local greeting = "night"
-		if hour >= 5 and hour < 12 then
-			greeting = "morning"
-		elseif hour >= 12 and hour < 17 then
-			greeting = "afternoon"
-		elseif hour >= 17 and hour < 21 then
-			greeting = "evening"
-		end
-		Greetings:AddLabel({ Text = "<b>Larexo V1.0</b>", DoesWrap = true, Size = 22 })
-		Greetings:AddLabel({ Text = ("Good %s, <b>%s</b>."):format(greeting, localPlayer.DisplayName), DoesWrap = true })
-		Greetings:AddLabel({ Text = "Made by geekedface aka wraith.dev (killonline)", DoesWrap = true })
-
-		Greetings:AddDivider("Quick Access")
-
-		Greetings:AddButton({
-			Text = "Visuals",
-			Tooltip = "Quickly jump to the Visuals tab",
-			Half = "Left",
-			Func = function()
-				tabPages.Visual:Show()
-			end,
-		})
-
-		Greetings:AddButton({
-			Text = "Settings",
-			Tooltip = "Quickly jump to the Settings tab",
-			Half = "Right",
-			Func = function()
-				tabPages.Settings:Show()
-			end,
-		})
-	end
 
 	do
 		local StreamerMode = tabPages.Home:AddLeftGroupbox("Streamer Mode", "venetian-mask")
@@ -45986,8 +45739,6 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
 			api.NotifyEvent("Player Rejoined", { rejoinedPlayer = api.FormatPlayer(player), listCount = #value20 }, "Player Rejoined")
 		end)
 	end
-
-	notify("Script loaded in " .. math.round((tick() - getgenv().LoadTime) * 100) / 100 .. " seconds", "Resonance", 71450094482101)
 	getgenv().LoadTime = nil
 
 	return {
