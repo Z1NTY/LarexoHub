@@ -39429,6 +39429,234 @@ Escape Timer: %*]]
 	end
 
 	do
+		local pianoGroup = tabPages.Toys:AddLeftGroupbox("Larexo Piano Aura", "music")
+		pianoGroup:AddLabel("Playback uses touch simulation; test remote-player audio in-game.")
+		local toysAuraSettings = sharedState.ToysAuraSettings
+		local pianoModels = {}
+		local pianoBeat = 0.22 -- seconds per eighth note
+		local pianoPlaying = false
+		local pianoPaused = false
+		local pianoToken = 0
+		local activePianoTouches = {}
+
+		local function findPianoModels()
+			local found = {}
+			for _, object in ipairs(workspace:GetDescendants()) do
+				if object:IsA("Model") and object.Name:lower() == "musickeyboard" then
+					table.insert(found, object)
+				end
+			end
+			return found
+		end
+
+		local function setPianoAuraEnabled(enabled)
+			toysAuraSettings.Enabled = enabled
+			api.SetToysAuraConnection(enabled)
+			api.WakeRuntimeGate("ToyAuraEffects")
+		end
+
+		local function getTouchPart()
+			local character = localPlayer.Character
+			if not character then return nil end
+			return character:FindFirstChild("RightHand")
+				or character:FindFirstChild("Right Arm")
+				or character:FindFirstChild("HumanoidRootPart")
+		end
+
+		local function releaseActivePianoTouches()
+			local touchFunction = firetouchinterest
+			if type(touchFunction) == "function" then
+				for _, touch in ipairs(activePianoTouches) do
+					pcall(touchFunction, touch[1], touch[2], 1)
+				end
+			end
+			table.clear(activePianoTouches)
+		end
+
+		local function pressPianoNote(keyName)
+			releaseActivePianoTouches()
+			local touchFunction = firetouchinterest
+			if type(touchFunction) ~= "function" then
+				return false
+			end
+			local bodyPart = getTouchPart()
+			if not bodyPart then return false end
+			for _, model in ipairs(pianoModels) do
+				if model and model.Parent then
+					local key = model:FindFirstChild(keyName, true)
+					if key and key:IsA("BasePart") then
+						local ok = pcall(touchFunction, bodyPart, key, 0)
+						if ok then table.insert(activePianoTouches, {bodyPart, key}) end
+					end
+				end
+			end
+			return #activePianoTouches > 0
+		end
+
+		local function waitPianoTime(duration, token)
+			local remaining = duration
+			while remaining > 0 do
+				if token ~= pianoToken then return false end
+				if pianoPaused then
+					task.wait(0.05)
+				else
+					local step = math.min(0.03, remaining)
+					task.wait(step)
+					remaining -= step
+				end
+			end
+			return token == pianoToken
+		end
+
+		-- Melody adapted from the traditional E-minor ABC notation for the 25-key FTAP piano.
+		-- Each duration is measured in eighth-note units.
+		local pianoSong = {
+			{"Key2A",1}, {"Key2A",2/3}, {"Key2G",2/3}, {"Key2Fsharp",2/3},
+			{"Key2G",2}, {"Key2E",2}, {"Key2E",1}, {"Key2A",1},
+			{"Key2A",1}, {"Key2G",1}, {"Key2Fsharp",1}, {"Key2A",1},
+			{"Key2A",2/3}, {"Key2G",2/3}, {"Key2Fsharp",2/3},
+			{"Key2G",2}, {"Key2E",2}, {"Key2Fsharp",1}, {"Key2D",1},
+			{"Key2E",3}, {"Key2A",1}, {"Key2A",2/3}, {"Key2G",2/3}, {"Key2Fsharp",2/3},
+			{"Key2E",3}, {"Key2E",1}, {"Key2G",1}, {"Key2A",1},
+			{"Key2B",2}, {"Key2B",2}, {"Key3C",1}, {"Key2A",1},
+			{"Key2B",3}, {"Key2A",1}, {"Key2A",2/3}, {"Key2G",2/3}, {"Key2Fsharp",2/3},
+			{"Key2G",2}, {"Key2E",2}, {"Key2E",1}, {"Key2A",1},
+			{"Key2A",1}, {"Key2G",1}, {"Key2Fsharp",1}, {"Key2A",1},
+			{"Key2A",2/3}, {"Key2G",2/3}, {"Key2Fsharp",2/3},
+			{"Key2G",2}, {"Key2E",2}, {"Key2Fsharp",1}, {"Key2D",1},
+			{"Key2E",3}, {"Key2E",1}, {"Key2G",1}, {"Key2A",1},
+		}
+
+		local function playPianoSong()
+			if pianoPlaying then return end
+			if #pianoModels == 0 then
+				return
+			end
+			if type(firetouchinterest) ~= "function" then
+				return
+			end
+			pianoToken += 1
+			local token = pianoToken
+			pianoPlaying = true
+			pianoPaused = false
+			task.spawn(function()
+				for _, note in ipairs(pianoSong) do
+					if token ~= pianoToken then break end
+					if not pressPianoNote(note[1]) then break end
+					local completed = waitPianoTime(pianoBeat * note[2], token)
+					releaseActivePianoTouches()
+					if not completed then break end
+				end
+				releaseActivePianoTouches()
+				if token == pianoToken then
+					pianoPlaying = false
+					pianoPaused = false
+				end
+			end)
+		end
+
+		pianoGroup:AddButton({
+			Text = "Grab All Pianos",
+			Icon = "hand-grab",
+			Func = function()
+				local found = findPianoModels()
+				local previousInventoryOnly = toysAuraSettings.OwnInventoryOnly
+				toysAuraSettings.OwnInventoryOnly = false
+				local added = 0
+				for _, model in ipairs(found) do
+					if not table.find(pianoModels, model) then
+						local registered = charRegistry.Models[model] == true
+						if not registered then
+							local ok, result = pcall(charRegistry.AddModel, model, true, 0.25)
+							registered = ok and result == true
+						end
+						if registered then
+							table.insert(pianoModels, model)
+							added += 1
+						end
+					end
+				end
+				toysAuraSettings.OwnInventoryOnly = previousInventoryOnly
+				if #pianoModels > 0 then setPianoAuraEnabled(true) end
+			end,
+		})
+
+		pianoGroup:AddButton({
+			Text = "Release Pianos",
+			Icon = "hand",
+			Func = function()
+				pianoToken += 1
+				pianoPlaying = false
+				pianoPaused = false
+				releaseActivePianoTouches()
+				for i = #pianoModels, 1, -1 do
+					local model = pianoModels[i]
+					if model and charRegistry.Models[model] then
+						charRegistry.RemoveModel(model, true)
+					end
+					table.remove(pianoModels, i)
+				end
+				if #toysAuraSettings.Models == 0 then setPianoAuraEnabled(false) end
+			end,
+		})
+
+		pianoGroup:AddToggle("PianoAuraEnabled", {
+			Text = "Enable Piano Aura",
+			Default = false,
+			Callback = function(enabled)
+				setPianoAuraEnabled(enabled)
+			end,
+		})
+
+		pianoGroup:AddSlider("PianoSongSpeed", {
+			Text = "Song Speed",
+			Default = 0.22,
+			Min = 0.08,
+			Max = 0.5,
+			Rounding = 2,
+			Compact = true,
+			Callback = function(value)
+				pianoBeat = value
+			end,
+		})
+
+		pianoGroup:AddButton({
+			Text = "Play Was Wollen Wir Trinken",
+			Icon = "play",
+			Func = function()
+				playPianoSong()
+			end,
+		})
+
+		pianoGroup:AddButton({
+			Text = "Pause",
+			Icon = "pause",
+			Func = function()
+				if pianoPlaying then pianoPaused = true end
+			end,
+		})
+
+		pianoGroup:AddButton({
+			Text = "Resume",
+			Icon = "play",
+			Func = function()
+				if pianoPlaying then pianoPaused = false end
+			end,
+		})
+
+		pianoGroup:AddButton({
+			Text = "Stop",
+			Icon = "square",
+			Func = function()
+				pianoToken += 1
+				pianoPlaying = false
+				pianoPaused = false
+				releaseActivePianoTouches()
+			end,
+		})
+	end
+
+	do
 		local Explosions = tabPages.Toys:AddRightGroupbox("Explosions", "bomb")
 		api.CreatePlayerDropdown(Explosions, "Explosions", sharedState.SelectedPlayersExp)
 		Explosions:AddDivider()
